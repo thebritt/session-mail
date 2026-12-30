@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mail": {
+      "command": {{MCP_COMMAND}},
+      "args": {{MCP_ARGS_CLAUDE}}
+    }
+  }
+}

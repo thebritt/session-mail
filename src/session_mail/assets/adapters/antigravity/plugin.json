@@ -1,0 +1,7 @@
+{
+  "name": "session-mail",
+  "displayName": "Session Mail",
+  "version": "{{VERSION}}",
+  "description": "A shared local mailbox, TTL resource locks, git worktree coordination, and live Session Mail panel for AI sessions on this computer. Does nothing in a conversation until it registers.",
+  "logo": "assets/logo.svg"
+}

@@ -1,0 +1,7 @@
+{
+  "name": "session-mail",
+  "displayName": "Session Mail",
+  "version": "{{VERSION}}",
+  "description": "A shared local mailbox, TTL resource locks, git worktree coordination, and live Session Mail pane for AI sessions on this computer. Does nothing in a session until it registers.",
+  "types": "./types/index.d.ts"
+}
