@@ -1,0 +1,26 @@
+{
+  "session-mail": {
+    "PreToolUse": [
+      {
+        "matcher": "call_mcp_tool|mcp_.*session.mail.*|ask_question",
+        "hooks": [
+          { "type": "command", "timeout": 15, "command": {{HOOK_ANTIGRAVITY}} }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "timeout": 15,
+        "command": {{HOOK_ANTIGRAVITY}}
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 15,
+        "command": {{HOOK_ANTIGRAVITY}}
+      }
+    ]
+  }
+}

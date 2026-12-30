@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Session Mail</title>
+<style>
+  :root { color-scheme: light dark; --you: #c77700; --busy: #1a9a50; --other: #2f6fe0; --idle: #8a8a8a; }
+  body { margin: 0; padding: 12px; font: 13px/1.4 var(--font-sans, system-ui, sans-serif);
+         color: var(--color-text-primary, light-dark(#1b1b1b, #eee)); background: var(--color-background-primary, transparent); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 8px; align-items: center; }
+  i { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--c); }
+  .you { --c: var(--you); } .busy { --c: var(--busy); } .other { --c: var(--other); } .idle, .off { --c: var(--idle); }
+  .off i { background: none; }
+  b { font-weight: 600; overflow-wrap: anywhere; }
+  .who { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .role { font-size: 11px; font-style: normal; padding: 0 5px; border-radius: 4px;
+          color: var(--other); border: 1px solid color-mix(in srgb, var(--other) 35%, transparent); }
+  span, p { color: var(--color-text-secondary, light-dark(#666, #a5a5a5)); }
+  li p { grid-column: 2 / 4; margin: 0; }
+  .you p.status { color: var(--you); }
+  p.meta { font-size: 11.5px; font-family: var(--font-mono, ui-monospace, monospace); opacity: 0.85; }
+  p.warn { font-size: 11.5px; color: var(--you); }
+</style>
+<ul id="list"></ul>
+<p id="note">Loading…</p>
+<script>
+  const list = document.getElementById('list'), note = document.getElementById('note'), waiting = new Map();
+  let id = 0, drawn = '';
+  const post = m => parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+  const ask = (method, params) => new Promise((ok, bad) => {
+    const n = ++id, late = setTimeout(() => { waiting.delete(n); bad(new Error('no answer')); }, 15000);
+    waiting.set(n, m => { clearTimeout(late); m.error ? bad(new Error(m.error.message)) : ok(m.result); });
+    post({ id: n, method, params });
+  });
+  const add = (to, tag, text, cls) => {
+    const e = to.appendChild(document.createElement(tag));
+    if (cls) e.className = cls;
+    e.textContent = text ?? '';
+    return e;
+  };
+
+  function draw(result) {
+    const sessions = result?.structuredContent?.sessions;
+    if (!sessions) return;
+    note.textContent = sessions.length ? '' : 'Nobody is registered. Ask a session to "register with Session Mail as" a name.';
+    if (JSON.stringify(sessions) === drawn) return;
+    drawn = JSON.stringify(sessions);
+    list.replaceChildren();
+    for (const s of sessions) {
+      const row = list.appendChild(document.createElement('li'));
+      row.className = s.state;
+      add(row, 'i');
+      const who = add(row, 'div', '', 'who');
+      add(who, 'b', s.name);
+      if (s.role) add(who, 'em', s.role, 'role');
+      add(row, 'span', s.model);
+      add(row, 'p', s.text, 'status');
+      const bits = [];
+      if (s.repo || s.branch) bits.push(`${s.repo || '?'}@${s.branch || '?'}`);
+      if (s.locks?.length) bits.push(`${s.locks.length} lock${s.locks.length === 1 ? '' : 's'}`);
+      if (bits.length) add(row, 'p', bits.join(' · '), 'meta');
+      if (s.warnings?.length) add(row, 'p', '⚠ ' + s.warnings.join('; '), 'warn');
+    }
+  }
+  function dress(context) {
+    if (context?.theme) document.documentElement.style.colorScheme = context.theme;
+    for (const [k, v] of Object.entries(context?.styles?.variables ?? {})) document.documentElement.style.setProperty(k, v);
+  }
+  addEventListener('message', e => {
+    const m = e.data;
+    if (e.source !== parent || m?.jsonrpc !== '2.0') return;
+    if (!m.method) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
+    else if (m.method === 'ui/notifications/tool-result') draw(m.params);
+    else if (m.method === 'ui/notifications/host-context-changed') dress(m.params);
+    else if (m.id !== undefined) post({ id: m.id, result: {} });
+  });
+  async function poll() {
+    try { draw(await ask('tools/call', { name: 'panel', arguments: {} })); }
+    catch { note.textContent = 'The mailbox is not answering. Trying again…'; }
+    setTimeout(poll, 3000);
+  }
+  const me = { name: 'session-mail', version: '0.2.0' };
+  ask('ui/initialize', { protocolVersion: '2026-01-26', appInfo: me, clientInfo: me, appCapabilities: {} })
+    .then(r => { dress(r?.hostContext); post({ method: 'ui/notifications/initialized', params: {} }); poll(); })
+    .catch(e => { note.textContent = 'This app did not open the panel: ' + e.message; });
+</script>
+</html>

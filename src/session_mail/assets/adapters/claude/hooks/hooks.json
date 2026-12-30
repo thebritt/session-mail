@@ -1,0 +1,34 @@
+{
+  "modules": ["./register.tsx"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*session-mail.*",
+        "hooks": [
+          { "type": "command", "timeout": 15, "command": {{HOOK_CLAUDE}} }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "timeout": 15, "command": {{HOOK_CLAUDE}} }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "async": true, "asyncRewake": true, "timeout": 86400, "command": {{HOOK_WAIT_CLAUDE}} }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "async": true, "asyncRewake": true, "timeout": 86400, "command": {{HOOK_WAIT_CLAUDE}} }
+        ]
+      }
+    ]
+  }
+}
