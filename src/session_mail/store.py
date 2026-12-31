@@ -798,7 +798,13 @@ def _norm_path(path: str) -> str:
 
 
 def _path_key(path: str) -> str:
-    s = _norm_path(path)
+    s = (path or "").strip()
+    if s and os.path.exists(s):
+        try:
+            s = os.path.realpath(s)
+        except OSError:
+            pass
+    s = _norm_path(s)
     return s.lower() if re.match(r"^[a-zA-Z]:/", s) else s
 
 

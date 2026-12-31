@@ -51,7 +51,7 @@ class GitWorktreeTests(unittest.TestCase):
         info = git_ws.detect(sub)
         self.assertEqual(info["repo"], "demo-repo")
         self.assertEqual(info["branch"], "main")
-        self.assertEqual(info["worktree"].lower(), os.path.abspath(self.repo).replace("\\", "/").lower())
+        self.assertEqual(info["worktree"].lower(), os.path.realpath(self.repo).replace("\\", "/").lower())
 
         # Create a worktree and verify pure-Python detection resolves canonical repo name & branch
         created = git_ws.add_worktree("feat/auth", repo_path=self.repo)
@@ -67,7 +67,7 @@ class GitWorktreeTests(unittest.TestCase):
         self.assertEqual(git_ws.detect(nongit), {"repo": "", "branch": "", "worktree": ""})
 
     def test_collision_detection(self):
-        wt_norm = os.path.abspath(self.repo).replace("\\", "/")
+        wt_norm = os.path.realpath(self.repo).replace("\\", "/")
         store.set_workspace(self.con, "jessie", "demo-repo", "main", wt_norm)
         store.set_workspace(self.con, "gemini", "demo-repo", "main", wt_norm)
         warns = store.collisions(self.con)
@@ -157,6 +157,13 @@ class GitWorktreeTests(unittest.TestCase):
         # Once jessie's session has ended, the worktree is fair game.
         store.set_state(self.con, "jessie", "ended")
         self.assertIn("Removed worktree", server.call(self.con, "worktree", args))
+
+    @unittest.skipUnless(os.name == "posix", "symlink canonicalization check")
+    def test_symlinked_worktree_matches_canonical_path(self):
+        link = os.path.join(self.tmp.name, "repo-link")
+        os.symlink(self.repo, link)
+        self.assertEqual(git_ws.detect(link)["worktree"], git_ws.detect(self.repo)["worktree"])
+        self.assertEqual(store._path_key(link), store._path_key(self.repo))
 
     def test_invalid_branch_name_rejected(self):
         with self.assertRaises(store.MailError):

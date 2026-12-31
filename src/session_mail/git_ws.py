@@ -23,7 +23,7 @@ def to_local_path(path: str) -> str:
 
 
 def _norm(path: str) -> str:
-    return os.path.abspath(path).replace("\\", "/").rstrip("/")
+    return os.path.realpath(path).replace("\\", "/").rstrip("/")
 
 
 def _read_head(gitdir: str) -> str:
@@ -64,7 +64,7 @@ def detect(path: str | None = None) -> dict[str, str]:
     cur = to_local_path(path)
     if not os.path.exists(cur):
         return {"repo": "", "branch": "", "worktree": ""}
-    cur = os.path.abspath(cur if os.path.isdir(cur) else os.path.dirname(cur))
+    cur = os.path.realpath(cur if os.path.isdir(cur) else os.path.dirname(cur))
 
     while True:
         dot_git = os.path.join(cur, ".git")
@@ -123,7 +123,7 @@ def _repo_root(repo_path: str | None = None) -> tuple[str, str]:
     lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
     common_raw, toplevel = lines[0], lines[1]
     common = common_raw if os.path.isabs(common_raw) else os.path.normpath(os.path.join(cwd, common_raw))
-    main_root = os.path.dirname(common) if os.path.basename(common) == ".git" else toplevel
+    main_root = os.path.realpath(os.path.dirname(common) if os.path.basename(common) == ".git" else toplevel)
     repo_name = os.path.basename(main_root.rstrip("/\\"))
     return main_root, repo_name
 
@@ -181,7 +181,7 @@ def add_worktree(
             raise MailError(f"Branch '{branch}' is already checked out at {wt['worktree']}.")
 
     if target_path:
-        dest = os.path.abspath(to_local_path(target_path))
+        dest = os.path.realpath(to_local_path(target_path))
     else:
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-") or "worktree"
         parent = os.path.dirname(main_root)

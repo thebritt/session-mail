@@ -1,6 +1,7 @@
 """Cross-platform hooks for Claude Code and Antigravity: identity injection, unread notices, wake waiters, and status watch."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import select
@@ -146,11 +147,32 @@ def antigravity(d: dict) -> dict:
 
 
 def reader_gone() -> bool:
-    """True once the parent app has closed our stdout pipe (POSIX + Windows safe)."""
+    """True once the parent app has closed our stdout pipe (Linux, macOS, and Windows safe)."""
     try:
         fd = sys.stdout.fileno()
     except (AttributeError, ValueError, OSError):
         return False
+
+    if hasattr(select, "kqueue"):
+        # macOS / BSD: poll(..., 0) does not report POLLHUP on closed pipe read-ends;
+        # kqueue EVFILT_WRITE sets KQ_EV_EOF as soon as the reader closes its end.
+        kq = select.kqueue()
+        try:
+            kev = select.kevent(
+                fd,
+                filter=select.KQ_FILTER_WRITE,
+                flags=select.KQ_EV_ADD | select.KQ_EV_ENABLE | select.KQ_EV_ONESHOT,
+            )
+            for ev in kq.control([kev], 1, 0):
+                if ev.flags & select.KQ_EV_EOF:
+                    return True
+                if (ev.flags & select.KQ_EV_ERROR) and ev.data == errno.EBADF:
+                    return True
+            return False
+        except OSError as e:
+            return e.errno == errno.EBADF
+        finally:
+            kq.close()
 
     if hasattr(select, "poll"):
         try:
